@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Task Organizer — Полная версия</title>
+  <meta name="description" content="Универсальное приложение для задач — адаптивная версия со слайдером, мобильной навигацией и простым CRUD для локальных задач." />
+  <style>
+    /* ========== БАЗОВЫЕ СТИЛИ ========== */
+    :root{
+      --accent-1: #667eea;
+      --accent-2: #764ba2;
+      --bg: #f5f6fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --success: #16a34a;
+      --danger: #ef4444;
+      --radius: 12px;
+      --glass: rgba(255,255,255,0.7);
+      --shadow: 0 6px 20px rgba(15,23,42,0.08);
+      --max-width: 1200px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #f7f8fc, #eef2ff 100%);
+      color:#0f172a; -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{display:flex;min-height:100vh;gap:24px;max-width:var(--max-width);margin:20px auto;padding:0 16px}
+
+    /* ========== SIDEBAR ========== */
+    .sidebar{
+      width:260px;background:linear-gradient(135deg,var(--accent-1),var(--accent-2));color:#fff;padding:20px;border-radius:16px;flex-shrink:0;position:relative;
+      display:flex;flex-direction:column;gap:12px;min-height:140px;
+    }
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand h1{font-size:18px;font-weight:600;margin:0}
+    .nav{margin-top:6px}
+    .nav a{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;color:rgba(255,255,255,0.95);text-decoration:none;font-weight:500}
+    .nav a[aria-current="true"]{background:rgba(255,255,255,0.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.03)}
+    .user{margin-top:auto;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)}
+    .avatar{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center}
+
+    /* mobile hamburger */
+    .hamburger{display:none;position:fixed;left:18px;top:18px;z-index:60;background:var(--accent-1);border:none;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);}
+
+    /* ========== MAIN ========== */
+    .main{flex:1;display:flex;flex-direction:column;gap:18px}
+    .header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .header h2{font-weight:600;font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{background:var(--accent-1);color:#fff;padding:10px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--accent-2);border:1px solid rgba(15,23,42,0.06)}
+
+    /* layout grid */
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
+    .col-4{grid-column: span 4}
+    .col-8{grid-column: span 8}
+    .card{background:var(--card);padding:18px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .stat{display:flex;justify-content:space-between;align-items:center}
+    .stat h3{margin:0;font-size:13px;color:var(--muted)}
+    .stat .num{font-size:22px;font-weight:700;color:var(--accent-1)}
+
+    /* slider */
+    .slider{position:relative;overflow:hidden;border-radius:12px;min-height:110px}
+    .slides{display:flex;transition:transform .6s cubic-bezier(.2,.9,.2,1)}
+    .slide{min-width:100%;padding:28px;display:flex;align-items:center;justify-content:center;font-weight:600;color:#111}
+    .slider-controls{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+    .sbtn{background:rgba(15,23,42,0.08);border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+
+    /* tasks area */
+    .tasks-columns{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .task{background:linear-gradient(180deg,#fff,#fbfdff);padding:12px;border-radius:10px;border-left:4px solid var(--accent-1);}
+    .task.completed{opacity:0.7;border-left-color:var(--success)}
+    .task h4{margin:0 0 6px 0}
+    .meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+
+    /* projects */
+    .projects{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .progress{height:8px;background:#eef2ff;border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));}
+
+    /* settings */
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9f2;background:#fff}
+    input:focus,select:focus,textarea:focus{outline:2px solid rgba(102,126,234,0.15);border-color:var(--accent-1)}
+
+    /* tiny helpers */
+    .muted{color:var(--muted)}
+    .gap-sm{height:12px}
+
+    /* responsive */
+    @media (max-width:1024px){
+      .col-4{grid-column:span 12}
+      .col-8{grid-column:span 12}
+      .projects{grid-template-columns:repeat(1,1fr)}
+      .tasks-columns{grid-template-columns:repeat(2,1fr)}
+      .sidebar{position:fixed;left:16px;top:72px;bottom:16px;width:220px;transform:translateX(0);z-index:40}
+    }
+    @media (max-width:768px){
+      .wrap{padding:0 10px;margin:10px}
+      .hamburger{display:flex}
+      .sidebar{position:fixed;left:-320px;top:12px;height:calc(100% - 24px);transition:transform .28s ease,left .28s ease}
+      .sidebar.open{left:12px;transform:none}
+      .wrap{display:block}
+      .main{margin-top:60px;padding-bottom:40px}
+      .grid{padding:0}
+      .tasks-columns{grid-template-columns:1fr}
+    }
+
+    /* accessibility focus */
+    a:focus,button:focus,input:focus{outline:3px solid rgba(102,126,234,0.18);outline-offset:2px}
+
+  </style>
+</head>
+<body>
+  <!-- ====== Hamburger (mobile) ====== -->
+  <button class="hamburger" aria-label="Открыть меню" id="hamburger">☰</button>
+
+  <div class="wrap" id="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar" aria-label="Главная навигация">
+      <div class="brand">
+        <div style="width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center">📋</div>
+        <div>
+          <h1>Task Organizer</h1>
+          <div style="font-size:12px;opacity:.9">Управляй задачами легко</div>
+        </div>
+      </div>
+
+      <nav class="nav" role="navigation" aria-label="Главное меню">
+        <a href="#dashboard" data-page="dashboard" aria-current="true">📊 Dashboard</a>
+        <a href="#tasks" data-page="tasks">✅ Мои задачи</a>
+        <a href="#projects" data-page="projects">📁 Проекты</a>
+        <a href="#calendar" data-page="calendar">📅 Календарь</a>
+        <a href="#settings" data-page="settings">⚙️ Настройки</a>
+      </nav>
+
+      <div class="user">
+        <div class="avatar" aria-hidden>👤</div>
+        <div>
+          <div style="font-weight:600">Пользователь</div>
+          <div style="font-size:12px;opacity:.9">user@example.com</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main" id="main">
+      <header class="header">
+        <div>
+          <h2 id="pageTitle">Dashboard</h2>
+          <div class="muted" id="pageSubtitle">Обзор текущих задач и проектов</div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="newTaskBtn">Новая задача</button>
+          <button class="btn ghost" id="toggleTheme">Тема</button>
+        </div>
+      </header>
+
+      <!-- GRID -->
+      <section class="grid" aria-live="polite">
+        <div class="col-4 card">
+          <div class="stat">
+            <div>
+              <h3>Всего задач</h3>
+              <div class="num" id="totalTasks">0</div>
+            </div>
+            <div style="font-size:36px;opacity:.85">📌</div>
+          </div>
+          <div class="gap-sm"></div>
+          <div class="slider card" id="quotes">
+            <div class="slides" id="slidesWrap">
+              <div class="slide">💡 "Планируй свой день — и день не будет планировать тебя."</div>
+              <div class="slide">🚀 "Маленькие шаги каждый день ведут к большим результатам."</div>
+              <div class="slide">⏰ "Главное — не количество задач, а их значение."</div>
+              <div class="slide">🔥 "Дисциплина — мост между целями и достижениями."</div>
+            </div>
+            <div class="slider-controls">
+              <button class="sbtn" id="prevSlide" aria-label="Предыдущая">◀</button>
+              <button class="sbtn" id="nextSlide" aria-label="Следующая">▶</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-8 card">
+          <h3 style="margin-top:0">Ближайшие задачи</h3>
+          <div id="upcomingList" role="list"></div>
+        </div>
+
+        <div class="col-8 card" style="grid-column:span 8">
+          <h3 style="margin-top:0">Задачи по статусу</h3>
+          <div class="tasks-columns" id="tasksColumns">
+            <div>
+              <h4>К выполнению</h4>
+              <div id="todoList"></div>
+            </div>
+            <div>
+              <h4>В процессе</h4>
+              <div id="doingList"></div>
+            </div>
+            <div>
+              <h4>Выполнено</h4>
+              <div id="doneList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4 card">
+          <h3 style="margin-top:0">Проекты</h3>
+          <div class="projects" id="projectsList">
+            <!-- проектные карточки -->
+          </div>
+        </div>
+
+        <div class="col-8 card" id="calendarPanel">
+          <h3 style="margin-top:0">Календарь</h3>
+          <p class="muted">Календарь интеграции будет здесь. Пока — список ближайших событий.</p>
+          <ul id="eventsList"></ul>
+        </div>
+
+        <div class="col-4 card" id="settingsPanel">
+          <h3 style="margin-top:0">Настройки</h3>
+          <label for="name">Имя</label>
+          <input id="name" type="text" />
+          <label for="email">Email</label>
+          <input id="email" type="email" />
+          <div style="height:12px"></div>
+          <button class="btn" id="saveSettings">Сохранить</button>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно для новой задачи -->
+  <div id="modal" role="dialog" aria-modal="true" aria-hidden="true" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;z-index:80">
+    <div style="position:absolute;inset:0;background:rgba(6,8,19,0.45)"></div>
+    <div style="position:relative;background:var(--card);padding:18px;border-radius:12px;max-width:520px;width:94%;box-shadow:var(--shadow)">
+      <h3>Новая задача</h3>
+      <label>Название</label>
+      <input id="taskTitle" />
+      <label>Описание</label>
+      <textarea id="taskDesc" rows="3"></textarea>
+      <label>Статус</label>
+      <select id="taskStatus"><option value="todo">К выполнению</option><option value="doing">В процессе</option><option value="done">Выполнено</option></select>
+      <label>Дата и время</label>
+      <input id="taskDate" type="datetime-local" />
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn ghost" id="cancelModal">Отмена</button>
+        <button class="btn" id="saveTaskBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Простая модель данных (localStorage) ======
+    const STORAGE_KEY = 'task-organizer-v1';
+    const defaultState = {
+      user:{name:'Пользователь',email:'user@example.com'},
+      tasks:[
+        {id:1,title:'Завершить проект',desc:'Финализировать отчёт',status:'todo',date:new Date(Date.now()+3600*1000*6).toISOString()},
+        {id:2,title:'Встреча с командой',desc:'Обсудить спринт',status:'doing',date:new Date(Date.now()+3600*1000*24).toISOString()},
+        {id:3,title:'Исследование рынка',desc:'Собрать данные',status:'done',date:new Date(Date.now()-3600*1000*24*2).toISOString()}
+      ],
+      projects:[{id:1,name:'Веб-сайт компании',progress:75},{id:2,name:'Мобильное приложение',progress:30}],
+      events:[]
+    };
+
+    function load(){
+      try{const s=localStorage.getItem(STORAGE_KEY);return s?JSON.parse(s):structuredClone(defaultState)}catch(e){console.error(e);return structuredClone(defaultState)}
+    }
+    function save(state){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}
+
+    // ====== Инициализация ======
+    const state = load();
+
+    // DOM
+    const totalTasksEl = document.getElementById('totalTasks');
+    const todoList = document.getElementById('todoList');
+    const doingList = document.getElementById('doingList');
+    const doneList = document.getElementById('doneList');
+    const upcomingList = document.getElementById('upcomingList');
+    const projectsList = document.getElementById('projectsList');
+    const eventsList = document.getElementById('eventsList');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+
+    // settings
+    nameInput.value = state.user.name || '';
+    emailInput.value = state.user.email || '';
+
+    document.getElementById('saveSettings').addEventListener('click',()=>{
+      state.user.name = nameInput.value || 'Пользователь';
+      state.user.email = emailInput.value || '';
+      save(state);
+      alert('Настройки сохранены');
+    });
+
+    // ====== Рендер ======
+    function render(){
+      // totals
+      totalTasksEl.textContent = state.tasks.length;
+
+      // upcoming (sorted by date, next 5)
+      const upcoming = state.tasks.filter(t=>t.date).sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(0,5);
+      upcomingList.innerHTML = upcoming.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f2f4ff"><div><strong>${escapeHtml(t.title)}</strong><div style="font-size:13px;color:var(--muted)">${escapeHtml(t.desc||'')}</div></div><div style="font-size:13px;color:var(--muted)">${formatDateTime(t.date)}</div></div>`).join('') || '<div class="muted">Нет ближайших задач</div>';
+
+      // columns
+      todoList.innerHTML = '';doingList.innerHTML = '';doneList.innerHTML = '';
+      state.tasks.forEach(t=>{
+        const card = document.createElement('div');card.className='task'+(t.status==='done'?' completed':'');
+        card.innerHTML = `<h4>${escapeHtml(t.title)}</h4><p style="margin:0;color:var(--muted)">${escapeHtml(t.desc||'')}</p><div class="meta"><span>${t.date?formatDateTime(t.date):''}</span><span><button data-id="${t.id}" class="btn ghost btn-edit">✏</button> <button data-id="${t.id}" class="btn ghost btn-del">🗑</button></span></div>`;
+        if(t.status==='todo') todoList.appendChild(card);
+        if(t.status==='doing') doingList.appendChild(card);
+        if(t.status==='done') doneList.appendChild(card);
+      });
+
+      // projects
+      projectsList.innerHTML = state.projects.map(p=>`<div class="card" style="padding:12px"><strong>${escapeHtml(p.name)}</strong><div style="height:8px;margin:8px 0;background:#f3f6ff;border-radius:999px"><i style="display:block;height:100%;width:${Number(p.progress||0)}%;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));border-radius:999px"></i></div><div style="font-size:13px;color:var(--muted)">${p.progress}%</div></div>`).join('');
+
+      // events
+      eventsList.innerHTML = (state.events.length?state.events.map(e=>`<li>${escapeHtml(e.title)} — ${formatDateTime(e.date)}</li>`).join(''):'<li class="muted">Нет событий</li>');
+
+      // hook actions
+      document.querySelectorAll('.btn-del').forEach(b=>b.addEventListener('click',onDelete));
+      document.querySelectorAll('.btn-edit').forEach(b=>b.addEventListener('click',onEdit));
+    }
+
+    function onDelete(e){
+      const id = Number(e.currentTarget.dataset.id);
+      if(!confirm('Удалить задачу?')) return;
+      state.tasks = state.tasks.filter(t=>t.id!==id);save(state);render();
+    }
+    function onEdit(e){
+      const id = Number(e.currentTarget.dataset.id);
+      const t = state.tasks.find(x=>x.id===id);if(!t) return;
+      openModalWith(t);
+    }
+
+    // ====== modal new task ======
+    const modal = document.getElementById('modal');
+    const taskTitle = document.getElementById('taskTitle');
+    const taskDesc = document.getElementById('taskDesc');
+    const taskStatus = document.getElementById('taskStatus');
+    const taskDate = document.getElementById('taskDate');
+    const newTaskBtn = document.getElementById('newTaskBtn');
+    const saveTaskBtn = document.getElementById('saveTaskBtn');
+    const cancelModal = document.getElementById('cancelModal');
+    let editingId = null;
+
+    newTaskBtn.addEventListener('click',()=>openModalWith());
+    cancelModal.addEventListener('click',closeModal);
+    document.getElementById('saveTaskBtn').addEventListener('click',()=>{
+      const title = taskTitle.value.trim();
+      if(!title){alert('Введите название');return}
+      const payload = {id:editingId||Date.now(),title,desc:taskDesc.value,status:taskStatus.value,date:taskDate.value?new Date(taskDate.value).toISOString():null};
+      if(editingId){ state.tasks = state.tasks.map(t=>t.id===editingId?payload:t); } else { state.tasks.push(payload); }
+      save(state);render();closeModal();
+    });
+
+    function openModalWith(task){
+      editingId = task?task.id:null;taskTitle.value = task?task.title:'';taskDesc.value=task?task.desc:'';taskStatus.value=task?task.status:'todo';taskDate.value=task?toInputDate(task.date):'';
+      modal.style.display='flex';modal.setAttribute('aria-hidden','false');taskTitle.focus();
+    }
+    function closeModal(){modal.style.display='none';modal.setAttribute('aria-hidden','true');editingId=null;taskTitle.value=taskDesc.value=taskDate.value='';}
+
+    // helper date formatting
+    function formatDateTime(d){ if(!d) return ''; const dt=new Date(d); return dt.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
+    function toInputDate(d){ if(!d) return ''; const dt=new Date(d); const pad=(n)=>n.toString().padStart(2,'0'); const yyyy=dt.getFullYear(); const mm=pad(dt.getMonth()+1); const dd=pad(dt.getDate()); const hh=pad(dt.getHours()); const min=pad(dt.getMinutes()); return `${yyyy}-${mm}-${dd}T${hh}:${min}`; }
+
+    function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // ====== sidebar navigation ======
+    document.querySelectorAll('.nav a').forEach(a=>{
+      a.addEventListener('click',ev=>{
+        ev.preventDefault(); document.querySelectorAll('.nav a').forEach(x=>x.removeAttribute('aria-current'));
+        a.setAttribute('aria-current','true'); const page=a.dataset.page; switchPage(page);
+        if(window.innerWidth<768){closeSidebar();}
+      });
+    });
+
+    function switchPage(page){
+      const title = {dashboard:'Dashboard',tasks:'Мои задачи',projects:'Проекты',calendar:'Календарь',settings:'Настройки'}[page]||page;
+      document.getElementById('pageTitle').textContent = title;
+      document.getElementById('pageSubtitle').textContent = (page==='dashboard'?'Обзор текущих задач и проектов':'');
+      // Простая реализация: меняем видимость панелей по страницам
+      const panels = {dashboard:['upcomingList','tasksColumns','projectsList','calendarPanel','settingsPanel'],
+                      tasks:['tasksColumns'],projects:['projectsList'],calendar:['calendarPanel'],settings:['settingsPanel']};
+      // hide all
+      document.querySelectorAll('.card').forEach(c=>c.style.display='block'); // keep layout simple
+      // scroll to top
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    // ====== slider ======
+    const slidesWrap = document.getElementById('slidesWrap');
+    const slides = slidesWrap.children;
+    let idx = 0, slideTimer=null;
+    function showIdx(i){ idx = (i+slides.length)%slides.length; slidesWrap.style.transform = `translateX(${-idx*100}%)`; }
+    document.getElementById('prevSlide').addEventListener('click',()=>{ showIdx(idx-1); resetSlider(); });
+    document.getElementById('nextSlide').addEventListener('click',()=>{ showIdx(idx+1); resetSlider(); });
+    function startSlider(){ slideTimer = setInterval(()=>showIdx(idx+1),5000); }
+    function resetSlider(){ clearInterval(slideTimer); startSlider(); }
+    startSlider();
+
+    // ====== sidebar mobile toggling ======
+    const hamburger = document.getElementById('hamburger');
+    const sidebarEl = document.getElementById('sidebar');
+    hamburger.addEventListener('click',()=>{
+      const open = sidebarEl.classList.toggle('open'); hamburger.setAttribute('aria-expanded',open?'true':'false');
+    });
+    function closeSidebar(){ sidebarEl.classList.remove('open'); hamburger.setAttribute('aria-expanded','false'); }
+
+    // ====== edit & delete events delegated (re-run render after each change) ======
+    render();
+
+    // Accessibility: close modal on ESC
+    window.addEventListener('keydown',(e)=>{ if(e.key==='Escape'){ closeModal(); closeSidebar(); } });
+  </script>
+</body>
+</html> 
